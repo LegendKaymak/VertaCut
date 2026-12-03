@@ -96,7 +96,7 @@ export function suggestions(words, glossary, limit = 12) {
     }
     if (/\s/.test(g.term.trim())) continue;
     const max = t.length <= 5 ? 1 : 2;
-    // kullanıcı adlarında rakamlar genelde söylenmez/yazılmaz: "fırat" → "Fırat123"
+    // kullanıcı adlarında rakamlar genelde söylenmez/yazılmaz: "kaymak" → "Kaymak123"
     const stem = t.replace(/[\d_]+/g, '');
     for (const [k, n] of counts) {
       if (seen.has(k)) continue;

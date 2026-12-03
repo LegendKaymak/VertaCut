@@ -6,6 +6,7 @@ import { transcribe, parseSubtitleFile, analyzeClips, regenerateMeta, suggestHoo
 const AUTO_MODEL = { gemini: 'auto', openrouter: 'free' };
 /** Ayarlar → Özellikler'den açılıp kapatılabilen özellikler (varsayılan: açık) */
 const feat = k => S.settings.features?.[k] !== false;
+import { initStudioUI, openStudio, studioOpen } from './studio-ui.js';
 import { PLATFORMS, variantValues, applyVariant, isCustom, makeZip } from './variants.js';
 import { findIn, replaceAt, replaceInTextAt, suggestions, norm as gNorm } from './glossary.js';
 import { Compositor, LAYOUTS, DEFAULT_REGIONS, clipWords, ownWords, setLogoImage, hasLogoImage, ratioH } from './render.js';
@@ -64,7 +65,7 @@ function fillRange(el) {
 document.addEventListener('input', e => { if (e.target.type === 'range') fillRange(e.target); });
 
 function show(view) {
-  $$('.view').forEach(v => { v.hidden = v.dataset.view !== view && !(view === 'editor' && v.dataset.view === 'workspace'); });
+  $$('.view').forEach(v => { v.hidden = v.dataset.view !== view && !((view === 'editor' || view === 'studio') && v.dataset.view === 'workspace'); });
   document.body.dataset.view = view;
 }
 
@@ -1122,6 +1123,8 @@ function openEditor(id) {
   if (!clip) return;
   if (!S.file) return snack('Önce videoyu yeniden seç.', { err: true });
   mainVideo.pause();
+  $('#studioNote').hidden = !(clip.studio?.on && feat('studio'));
+  $('#trimTrack').classList.toggle('locked', !!(clip.studio?.on && feat('studio')));
   S.ed = { clip, variant: 'base', ranges: rangesFor(clip, S.project), hist: { undo: [], redo: [], last: snapshot(clip), timer: null } };
   updateUndoBtns();
   S.ed.words = clipWords(clip, S.project.transcript);
@@ -1205,6 +1208,10 @@ function edLoop() {
       else { edVideo.pause(); S.ed.seg = 0; edVideo.currentTime = rs[0][0]; t = rs[0][0]; }
     }
   }
+  // Stüdyo parçalarında hız ve ses düzeyi
+  const cr = rs[S.ed.seg];
+  if (cr && rs.studio) { const sp = cr[2] || 1; if (edVideo.playbackRate !== sp) edVideo.playbackRate = sp; edVideo.volume = clamp(cr[3] ?? 1, 0, 1); }
+  else if (edVideo.playbackRate !== 1) { edVideo.playbackRate = 1; edVideo.volume = 1; }
   const prog = progressAtSeq(rs, t, S.ed.seg);
   edComp.draw(edVideo, S.ed.variant && S.ed.variant !== 'base' ? applyVariant(c, S.ed.variant) : c, S.project, t, prog, null, rs);
   if (S.safe && (c.ratio || '9:16') === '9:16') drawSafeZone(edComp.ctx, edCanvas.width, edCanvas.height, S.safe);
@@ -1586,7 +1593,9 @@ function snapToWord(t, edge) {
   track.addEventListener('pointerdown', ev => {
     if (!S.ed) return;
     const c = S.ed.clip;
-    const kind = ev.target.id === 'hL' ? 'l' : ev.target.id === 'hR' ? 'r' : ev.target.id === 'trimSel' ? 'move' : 'seek';
+    // Stüdyo düzenlemesi varken kesim oradan değişir; burada yalnızca konum seçilir
+    const locked = track.classList.contains('locked');
+    const kind = locked ? 'seek' : ev.target.id === 'hL' ? 'l' : ev.target.id === 'hR' ? 'r' : ev.target.id === 'trimSel' ? 'move' : 'seek';
     track.setPointerCapture(ev.pointerId);
     drag = { kind, t0: tAt(ev), s0: c.start, e0: c.end, moved: false };
     if (kind === 'seek') { edVideo.currentTime = clamp(tAt(ev), c.start, c.end - 0.05); }
@@ -1616,6 +1625,7 @@ function snapToWord(t, edge) {
   track.addEventListener('pointerup', end);
   track.addEventListener('pointercancel', end);
   const keyNudge = (which, d) => {
+    if (track.classList.contains('locked')) return snack('Bu klibin kesimi Stüdyo\'da düzenleniyor.', { action: 'Stüdyo\'yu aç', onAction: () => startStudio(S.ed.clip) });
     const c = S.ed.clip, D = S.project.video.duration;
     if (which === 'start') c.start = clamp(c.start + d, 0, c.end - 1); else c.end = clamp(c.end + d, c.start + 1, D);
     touch(); setupTrimWindow(); drawTrim(); updateTrimInfo();
@@ -2026,6 +2036,27 @@ $('#segList').addEventListener('click', e => {
 let _prevCtx = null;
 function prevCtx() { _prevCtx ||= new AudioContext(); if (_prevCtx.state === 'suspended') _prevCtx.resume(); return _prevCtx; }
 const musicCache = new Map();
+/** Stüdyo arayüzüne bağımlılıklar */
+initStudioUI({
+  S, show, snack, rangesFor,
+  save: () => saveProject(),
+  musicBlob: id => musicCache.get(id) || null,
+  storeMusic: async (id, f) => { musicCache.set(id, f); await DB.saveHandle('music:' + id, f); },
+  exportClip: c => enqueue([c]),
+  onClose: c => { if (S.project?.clips.includes(c)) openEditor(c.id); else show('workspace'); renderClips(); queueThumbs(); },
+  reopen: c => startStudio(c)
+});
+/** Stüdyo'yu açar; klibin eklenen seslerini önceden yükler */
+async function startStudio(c) {
+  if (!feat('studio')) return;
+  if (!S.file) return snack('Önce videoyu yeniden seç.', { err: true });
+  for (const a of c.studio?.audios || []) await getMusic(a.mediaId).catch(() => null);
+  if (S.ed) closeEditor();
+  $('#editor').hidden = true;
+  openStudio(c);
+}
+$('#edStudio').addEventListener('click', () => { const c = S.ed?.clip; if (c) startStudio(c); });
+$('#studioNoteOpen').addEventListener('click', () => { const c = S.ed?.clip; if (c) startStudio(c); });
 async function getMusic(id) {
   if (!id) return null;
   if (musicCache.has(id)) return musicCache.get(id);
@@ -2474,9 +2505,12 @@ async function processQueue() {
   await loadFonts();
   try {
     const musicBlob = clip.music ? await getMusic(clip.music.id) : null;
+    // Stüdyo'da eklenen ses izleri
+    const studioAudio = [];
+    if (clip.studio?.on) for (const item of clip.studio.audios || []) { const blob = await getMusic(item.mediaId).catch(() => null); if (blob) studioAudio.push({ item, blob }); }
     const clipV = job.variant ? applyVariant(clip, job.variant) : clip;
     const { blob, mime } = await exportClip({
-      videoUrl: job.videoUrl, clip: clipV, project: proj, settings: job.settings, signal: job.ctrl.signal, musicBlob,
+      videoUrl: job.videoUrl, clip: clipV, project: proj, settings: job.settings, signal: job.ctrl.signal, musicBlob, studioAudio,
       onProgress: p => { job.progress = p; updateQueueItem(job); }
     });
     job.ext = extFor(mime);
@@ -2693,6 +2727,7 @@ $('#featList').addEventListener('change', e => {
 /** Kapalı özelliklerin düğmelerini gizler */
 function applyFeatures() {
   $('#glossBtn').hidden = !feat('glossary');
+  $('#edStudio').hidden = !feat('studio');
   if (!feat('compare')) S.cmpOpen = null;
   if (S.project) renderClips();
   if (S.ed) syncVariants();

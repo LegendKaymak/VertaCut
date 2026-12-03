@@ -2,6 +2,7 @@
 import { clamp, upperTR } from './util.js';
 import { buildPages, drawCaptions, roundRect, normWord } from './captions.js';
 import { drawHookCard } from './hooks.js';
+import { applyVideoFx, drawOverlays } from './studio.js';
 import { isFiller } from './audio.js';
 
 // Logo görselleri (ImageBitmap) uygulama tarafından kaydedilir
@@ -34,8 +35,11 @@ export const DEFAULT_REGIONS = {
 };
 
 /** Klip için altyazı kelimeleri: klipte düzenlenmiş liste varsa o, yoksa transkriptten */
+/** Klibin kaynakta kapsadığı aralıklar (Stüdyo düzenlemesi varsa onun parçaları) */
+export const clipWindows = clip => clip.studio?.on && clip.studio.segs?.length ? clip.studio.segs.map(s => [s.a, s.b])
+  : clip.segments?.length ? clip.segments : [[clip.start, clip.end]];
 export function clipWords(clip, transcript) {
-  const segs = clip.segments?.length ? clip.segments : [[clip.start, clip.end]];
+  const segs = clipWindows(clip);
   const inWin = w => segs.some(([a, b]) => w.e > a && w.s < b);
   if (clip.words) {
     // düzenlenmiş kelimeler kaynak zamanlarıyla saklanır; kırpma yalnızca görünür aralığı değiştirir
@@ -56,7 +60,7 @@ function extraWords(clip, transcript, inWin) {
 /** Düzenleme için klibe ait kalıcı kelime listesi (önceki düzenlemeler korunur) */
 export function ownWords(clip, transcript) {
   if (!clip.words) { clip.words = clipWords(clip, transcript).map(w => ({ ...w })); return clip.words; }
-  const segs = clip.segments?.length ? clip.segments : [[clip.start, clip.end]];
+  const segs = clipWindows(clip);
   const extra = extraWords(clip, transcript, w => segs.some(([a, b]) => w.e > a && w.s < b));
   if (extra.length) clip.words = [...clip.words, ...extra].sort((x, y) => x.s - y.s);
   return clip.words;
@@ -168,6 +172,11 @@ export class Compositor {
     }
     ctx.restore();
 
+    const total = ranges ? ranges.reduce((a, r) => a + (r[1] - r[0]) / (r[2] || 1), 0) : (clip._outDur || (clip.end - clip.start));
+    const elapsed = prog * total;
+    // Stüdyo: parça filtresi ve geçiş efekti yalnızca video katmanına uygulanır
+    if (clip.studio?.on && clip.studio.segs?.length) applyVideoFx(ctx, clip.studio, elapsed, W, H);
+
     // --- Katmanlar ---
     if (clip.captionsOn !== false && clip.caption) {
       const ws = clip.fillers ? words.filter(w => !isFiller(w.w, clip.fillerWords)) : words;
@@ -180,8 +189,6 @@ export class Compositor {
       }
       drawCaptions(ctx, W, H, this._pages, t, clip.caption, this._emph);
     }
-    const total = ranges ? ranges.reduce((a, [x, y]) => a + (y - x), 0) : (clip._outDur || (clip.end - clip.start));
-    const elapsed = prog * total;
     // teaser geçişlerinde beyaz flaş
     if (ranges?.teaser) {
       let acc = 0;
@@ -196,6 +203,8 @@ export class Compositor {
     if (clip.progressOn) this.drawProgress(clip, prog, W, H);
     if (clip.logo && LOGOS.has(clip.logo.id)) this.drawLogo(clip, W, H);
     if (clip.watermark) this.drawWatermark(clip.watermark, W, H, clip);
+    // Stüdyo metin ve çıkartmaları en üstte
+    if (clip.studio?.on) drawOverlays(ctx, clip.studio, elapsed, W, H, { selected: this.selected });
   }
 
   drawLogo(clip, W, H) {

@@ -4,6 +4,7 @@ import { keepRanges, removeFillers, teaserSegments, isFiller } from './audio.js'
 import { normWord } from './captions.js';
 import { sleep } from './util.js';
 import { playSfx, sfxEvents, crossed, duckFactor } from './sfx.js';
+import { studioRanges, audioGain } from './studio.js';
 
 export function pickMime(pref = 'auto') {
   // Öncelik: H.264 + AAC → H.264 + Opus → H.264 → (son çare) tarayıcının varsayılan MP4'ü
@@ -19,6 +20,8 @@ export const extFor = mime => (mime || '').includes('mp4') ? 'mp4' : 'webm';
 
 /** Klip için oynatılacak aralıklar (jump-cut açıksa sessizlikler atlanır) */
 export function rangesFor(clip, project) {
+  // Stüdyo düzenlemesi kesimin tamamını belirler (hız ve ses düzeyi dahil)
+  if (clip.studio?.on && clip.studio.segs?.length) return studioRanges(clip.studio);
   let out = clip.segments?.length ? clip.segments.map(([a, b]) => [a, b]) : [[clip.start, clip.end]];
   const words = (clip.jumpcut || clip.fillers || clip.teaser) ? clipWords(clip, project.transcript) : [];
   if (clip.jumpcut) out = out.flatMap(([a, b]) => keepRanges(a, b, words.length > 1 ? words : null, project.energy));
@@ -31,15 +34,17 @@ export function rangesFor(clip, project) {
   return out;
 }
 
-export const outDuration = ranges => ranges.reduce((a, [s, e]) => a + (e - s), 0);
+/** Parçanın çıktıdaki süresi (hız değiştirildiyse kaynak süresi / hız) */
+export const rangeOut = r => (r[1] - r[0]) / (r[2] || 1);
+export const outDuration = ranges => ranges.reduce((a, r) => a + rangeOut(r), 0);
 
 /** Sıradaki parça bilindiğinde ilerleme (teaser gibi çakışan aralıklar için) */
 export function progressAtSeq(ranges, t, seg) {
   const total = outDuration(ranges) || 1;
   if (seg == null || !ranges[seg]) return progressAt(ranges, t);
-  let acc = 0; for (let i = 0; i < seg; i++) acc += ranges[i][1] - ranges[i][0];
-  const [a, b] = ranges[seg];
-  return Math.min(1, (acc + Math.min(b - a, Math.max(0, t - a))) / total);
+  let acc = 0; for (let i = 0; i < seg; i++) acc += rangeOut(ranges[i]);
+  const [a, b] = ranges[seg], sp = ranges[seg][2] || 1;
+  return Math.min(1, (acc + Math.min(b - a, Math.max(0, t - a)) / sp) / total);
 }
 /** Kaynak zamanının hangi parçaya düştüğü (çakışmada ana kısım tercih edilir) */
 export function segIndexFor(ranges, t) {
@@ -52,10 +57,11 @@ export function segIndexFor(ranges, t) {
 export function progressAt(ranges, t) {
   const total = outDuration(ranges) || 1;
   let acc = 0;
-  for (const [s, e] of ranges) {
+  for (const r of ranges) {
+    const [s, e] = r, sp = r[2] || 1;
     if (t < s) break;
-    if (t <= e) return (acc + (t - s)) / total;
-    acc += e - s;
+    if (t <= e) return (acc + (t - s) / sp) / total;
+    acc += (e - s) / sp;
   }
   return Math.min(1, acc / total);
 }
@@ -66,7 +72,7 @@ const elementNodes = new WeakMap();
 /**
  * @returns {Promise<{blob: Blob, mime: string}>}
  */
-export async function exportClip({ videoUrl, clip, project, settings, musicBlob = null, onProgress = () => {}, signal }) {
+export async function exportClip({ videoUrl, clip, project, settings, musicBlob = null, studioAudio = [], onProgress = () => {}, signal }) {
   const mime = pickMime(settings.exportFormat);
   if (mime === null) throw new Error('Bu tarayıcı MediaRecorder desteklemiyor. Chrome, Edge veya güncel Safari kullan.');
   const res = settings.exportRes || 1080;
@@ -81,6 +87,7 @@ export async function exportClip({ videoUrl, clip, project, settings, musicBlob 
   video.style.cssText = 'position:fixed;left:-9999px;width:2px;height:2px;opacity:0';
   document.body.appendChild(video);
   // hazırlık sırasında hata olsa bile her kaynak finally içinde bırakılır
+  const extra = [];
   let node = null, clean = null, musicEl = null, musicNode = null, musicUrl = null, stream = null, timer = 0, running = true;
   const chunks = [];
   try {
@@ -91,15 +98,38 @@ export async function exportClip({ videoUrl, clip, project, settings, musicBlob 
   node = elementNodes.get(video);
   if (!node) { node = audioCtx.createMediaElementSource(video); elementNodes.set(video, node); }
   const dest = audioCtx.createMediaStreamDestination();
+  // parça başına ses düzeyi (Stüdyo) için ara kazanç
+  const vgain = audioCtx.createGain();
+  vgain.connect(dest);
   if (clip.cleanAudio) {
     // sesi iyileştir: uğultu kesme + netlik + kompresör
     const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
     const pres = audioCtx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.9; pres.gain.value = 3;
     const comp = audioCtx.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 8; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
     const make = audioCtx.createGain(); make.gain.value = 1.5;
-    node.connect(hp); hp.connect(pres); pres.connect(comp); comp.connect(make); make.connect(dest);
-    clean = [hp, pres, comp, make];
-  } else node.connect(dest);
+    node.connect(hp); hp.connect(pres); pres.connect(comp); comp.connect(make); make.connect(vgain);
+    clean = [hp, pres, comp, make, vgain];
+  } else { node.connect(vgain); clean = [vgain]; }
+  // Stüdyo ses izleri: her öğe çıktı zamanına göre çalınır
+  for (const { item, blob } of studioAudio) {
+    const url = URL.createObjectURL(blob), el = new Audio(url); el.preload = 'auto';
+    await new Promise(r => { el.oncanplaythrough = r; el.onerror = r; setTimeout(r, 3000); });
+    const src = audioCtx.createMediaElementSource(el), g = audioCtx.createGain(); g.gain.value = 0;
+    src.connect(g); g.connect(dest);
+    extra.push({ item, el, src, g, url });
+  }
+  const syncExtra = (outT, playing) => {
+    for (const x of extra) {
+      const gain = audioGain(x.item, outT);
+      x.g.gain.setTargetAtTime(gain, audioCtx.currentTime, 0.03);
+      const want = (x.item.off || 0) + (outT - x.item.t0);
+      const inside = outT >= x.item.t0 && outT < x.item.t0 + x.item.dur && want < (x.el.duration || Infinity);
+      if (inside && playing) {
+        if (Math.abs(x.el.currentTime - want) > 0.3) x.el.currentTime = want;
+        if (x.el.paused) x.el.play().catch(() => {});
+      } else if (!x.el.paused) x.el.pause();
+    }
+  };
   // arka plan müziği (otomatik kısma ile)
   let musicGain = null;
   const mvol = clip.music?.vol ?? 0.18;
@@ -148,8 +178,10 @@ export async function exportClip({ videoUrl, clip, project, settings, musicBlob 
 
     let doneDur = 0;
     for (let i = 0; i < ranges.length; i++) {
-      const [s, e] = ranges[i];
+      const [s, e] = ranges[i], sp = ranges[i][2] || 1;
       video._seg = i;
+      video.playbackRate = sp;
+      vgain.gain.value = ranges[i][3] ?? 1;
       await seek(s);
       draw();
       await sleep(40);
@@ -165,13 +197,14 @@ export async function exportClip({ videoUrl, clip, project, settings, musicBlob 
           for (const ev of crossed(events, lastT, t)) playSfx(audioCtx, dest, ev.type, clip.sfxVol ?? 0.5);
           lastT = t;
           if (musicGain) musicGain.gain.setTargetAtTime(mvol * (clip.music.duck !== false ? duckFactor(t, words, project.energy) : 1), audioCtx.currentTime, 0.12);
-          onProgress(Math.min(0.999, (doneDur + Math.max(0, t - s)) / total));
+          syncExtra(doneDur + Math.max(0, t - s) / sp, true);
+          onProgress(Math.min(0.999, (doneDur + Math.max(0, t - s) / sp) / total));
           if (t >= e - 0.02 || video.ended) { clearInterval(iv); resolve(); }
         }, 15);
       });
-      video.pause(); musicEl?.pause();
+      video.pause(); musicEl?.pause(); syncExtra(-1, false);
       if (rec.state === 'recording') rec.pause();
-      doneDur += e - s;
+      doneDur += (e - s) / sp;
     }
     if (rec.state !== 'inactive') rec.stop();
     await stopped;
@@ -182,6 +215,7 @@ export async function exportClip({ videoUrl, clip, project, settings, musicBlob 
     clean?.forEach(n => { try { n.disconnect(); } catch {} });
     if (musicEl) { musicEl.pause(); try { musicNode?.disconnect(); } catch {} }
     if (musicUrl) URL.revokeObjectURL(musicUrl);
+    for (const x of extra) { x.el.pause(); try { x.src.disconnect(); x.g.disconnect(); } catch {} URL.revokeObjectURL(x.url); }
     stream?.getTracks().forEach(t => t.stop());
     video.pause(); video.removeAttribute('src'); video.load(); video.remove();
   }
@@ -200,11 +234,11 @@ export function clipSrt(clip, project) {
   const offset = outDuration(ranges) - outDuration(main);
   // her kelimeyi içinde bulunduğu çıktı parçasına göre zamanla; hiçbir parçaya düşmeyen kelime atılır
   const starts = []; let acc = offset;
-  for (const [a, b] of main) { starts.push(acc); acc += b - a; }
+  for (const r of main) { starts.push(acc); acc += rangeOut(r); }
   const place = w => {
     for (let i = 0; i < main.length; i++) {
-      const [a, b] = main[i];
-      if (w.e > a && w.s < b) return { w: w.w, s: starts[i] + Math.max(0, w.s - a), e: starts[i] + Math.min(b, w.e) - a };
+      const [a, b] = main[i], sp = main[i][2] || 1;
+      if (w.e > a && w.s < b) return { w: w.w, s: starts[i] + Math.max(0, w.s - a) / sp, e: starts[i] + (Math.min(b, w.e) - a) / sp };
     }
     return null;
   };

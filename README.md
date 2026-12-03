@@ -22,6 +22,7 @@ VertaCut by LegendKaymak finds the best moments in a long stream, places your fa
 - Mark clips manually with `I` / `O`, by dragging on the hype map, or by selecting transcript text
 
 **Editing**
+- Studio: a CapCut-style multi-track editor with split, reorder and trim, per-part speed (0.25×–4×) and volume, 10 filters with brightness/contrast/saturation, 7 transitions, animated text layers, emoji stickers and extra audio tracks with fades; drag text and stickers right on the preview, undo/redo and keyboard shortcuts
 - 6 layouts: facecam + gameplay, full screen, blurred background, picture-in-picture, camera only, half split
 - 9:16, 4:5 and 1:1 formats
 - Auto zoom on emphasized words and reaction moments, motion-based auto reframing
@@ -97,6 +98,7 @@ VertaCut by LegendKaymak, uzun bir yayının en güçlü anlarını bulur, facec
 - `I` / `O` ile, hype haritasında sürükleyerek ya da transkriptten metin seçerek elle klip
 
 **Düzenleme**
+- Stüdyo: CapCut tarzı çok izli düzenleyici; böl, sırala, kırp, parça başına hız (0,25×–4×) ve ses düzeyi, parlaklık/kontrast/doygunluk ayarlı 10 filtre, 7 geçiş, animasyonlu metin katmanları, emoji çıkartmalar ve yavaş başlayıp biten ek ses izleri; metin ve çıkartmaları önizlemede sürükle, geri al/yinele ve klavye kısayolları
 - 6 düzen: facecam + oyun, tam ekran, bulanık arka plan, resim içinde resim, sadece kamera, yarım bölme
 - 9:16, 4:5 ve 1:1 formatlar
 - Vurgulu kelimelerde ve tepki anlarında otomatik zoom, hareket takibiyle otomatik kadraj

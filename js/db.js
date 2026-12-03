@@ -42,6 +42,7 @@ export function mediaKeys(p) {
     if (c.music?.id) k.add('music:' + c.music.id);
     if (c.logo?.id) k.add('logo:' + c.logo.id);
   }
+  for (const c of p.clips || []) for (const a of c.studio?.audios || []) if (a.mediaId) k.add('music:' + a.mediaId);
   if (p.lastLogo?.id) k.add('logo:' + p.lastLogo.id);
   return [...k];
 }
@@ -121,7 +122,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'sunset',             // sunset | light | oled | indigo | system
   guideDismissed: false,
   layoutMode: 'auto',           // auto | mobile | desktop
-  features: { fastAudio: true, compare: true, glossary: true, variants: true },
+  features: { fastAudio: true, compare: true, glossary: true, variants: true, studio: true },
   glossary: []                  // kanal sözlüğü: doğru yazımlar [{ term, wrong: [] }]
 };
 

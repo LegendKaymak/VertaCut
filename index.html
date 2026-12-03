@@ -50,6 +50,11 @@
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4.5V8h-3.5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9.3 9.6h.01M14.7 9.6h.01" stroke-width="2.2"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.5 16a7.5 7.5 0 1 1 15 0"/><path d="m12 16 3.8-4.6"/><circle cx="12" cy="16" r="1.3"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 4v2.5M19.5 9.5H17M17.9 6.1l-1.8 1.8M11 6.1l1.8 1.8"/></symbol>
+    <symbol id="i-trans" viewBox="0 0 24 24"><rect x="3.5" y="6" width="7" height="12" rx="1.5"/><rect x="13.5" y="6" width="7" height="12" rx="1.5"/><path d="m10.5 12 3-3v6l-3-3Z"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M7.5 13.5h4M7.5 16h7"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15Z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6"/></symbol>
     <symbol id="i-package" viewBox="0 0 24 24"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z"/><path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9"/></symbol>
@@ -246,6 +251,7 @@
     <button class="btn icon" data-open-keys aria-label="Klavye kısayolları (?)" title="Klavye kısayolları (?)"><svg class="ic"><use href="#i-kbd"/></svg></button>
     <button class="btn icon" id="edPrev" aria-label="Önceki klip" title="Önceki klip"><svg class="ic" style="transform:rotate(90deg)"><use href="#i-back"/></svg></button>
     <button class="btn icon" id="edNext" aria-label="Sonraki klip" title="Sonraki klip"><svg class="ic" style="transform:rotate(-90deg)"><use href="#i-back"/></svg></button>
+    <button class="btn tonal" id="edStudio" aria-label="Stüdyo'da düzenle" title="Stüdyo: çok izli düzenleme (metin, çıkartma, ses, hız, filtre, geçiş)"><svg class="ic"><use href="#i-studio"/></svg><span>Stüdyo</span></button>
     <button class="btn filled" id="edExport" aria-label="Dışa aktar"><svg class="ic"><use href="#i-download"/></svg><span>Dışa aktar</span></button>
   </header>
 
@@ -449,6 +455,7 @@
       <span class="muted sm">bitiş</span>
       <button class="btn text sm" id="nudgeEndR" title="Bitişi 1 sn ileri">+1 sn</button>
     </div>
+    <div class="studio-note" id="studioNote" hidden><svg class="ic"><use href="#i-studio"/></svg><span>Bu klibin kesimi Stüdyo'da düzenleniyor: parçalar, hız, metin ve çıkartmalar oradan değişir.</span><button class="btn tonal sm" id="studioNoteOpen">Stüdyo'yu aç</button></div>
     <div class="seg-list" id="segList" hidden></div>
     <div class="trim-track" id="trimTrack">
       <canvas id="trimCanvas"></canvas>
@@ -456,6 +463,64 @@
       <div class="trim-head-line" id="trimPlayhead"></div>
     </div>
   </div>
+</section>
+
+<section id="studio" class="view studio" data-view="studio" hidden aria-label="Stüdyo">
+  <header class="ed-bar st-bar">
+    <button class="btn icon" id="stBack" aria-label="Editöre dön" title="Editöre dön"><svg class="ic"><use href="#i-back"/></svg></button>
+    <div class="st-title"><b>Stüdyo</b><span id="stClipTitle"></span></div>
+    <div class="spacer"></div>
+    <button class="btn icon" id="stUndo" aria-label="Geri al (Ctrl+Z)" title="Geri al (Ctrl+Z)" disabled><svg class="ic"><use href="#i-undo"/></svg></button>
+    <button class="btn icon" id="stRedo" aria-label="Yinele (Ctrl+Shift+Z)" title="Yinele (Ctrl+Shift+Z)" disabled><svg class="ic"><use href="#i-redo"/></svg></button>
+    <button class="btn filled" id="stExport" aria-label="Dışa aktar"><svg class="ic"><use href="#i-download"/></svg><span>Dışa aktar</span></button>
+  </header>
+  <div class="st-main">
+    <div class="st-stage">
+      <div class="phone st-phone"><canvas id="stCanvas" width="540" height="960"></canvas></div>
+      <div class="st-ctrl">
+        <button class="btn icon" id="stPlay" aria-label="Oynat/duraklat (Boşluk)" title="Oynat/duraklat (Boşluk)"><svg class="ic"><use href="#i-play"/></svg></button>
+        <span class="tc" id="stTc">0:00.0 / 0:00.0</span>
+      </div>
+    </div>
+    <aside class="st-props" id="stProps" aria-live="polite"></aside>
+  </div>
+  <div class="st-tools" id="stTools" role="toolbar" aria-label="Stüdyo araçları">
+    <button data-st="split" title="Oynatma çizgisinden böl (S)"><svg class="ic"><use href="#i-scissors"/></svg><span>Böl</span></button>
+    <button data-st="dup" title="Kopyala (Ctrl+D)"><svg class="ic"><use href="#i-copy"/></svg><span>Kopyala</span></button>
+    <button data-st="del" title="Sil (Delete)"><svg class="ic"><use href="#i-trash"/></svg><span>Sil</span></button>
+    <span class="st-sep"></span>
+    <button data-st="speed"><svg class="ic"><use href="#i-speed"/></svg><span>Hız</span></button>
+    <button data-st="volume"><svg class="ic"><use href="#i-volume"/></svg><span>Ses</span></button>
+    <button data-st="filter"><svg class="ic"><use href="#i-wand"/></svg><span>Filtre</span></button>
+    <button data-st="trans"><svg class="ic"><use href="#i-trans"/></svg><span>Geçiş</span></button>
+    <span class="st-sep"></span>
+    <button data-st="text"><svg class="ic"><use href="#i-text"/></svg><span>Metin</span></button>
+    <button data-st="sticker"><svg class="ic"><use href="#i-smile"/></svg><span>Çıkartma</span></button>
+    <button data-st="audio"><svg class="ic"><use href="#i-music"/></svg><span>Ses ekle</span></button>
+  </div>
+  <div class="st-tl">
+    <div class="st-tl-head">
+      <span class="muted sm" id="stTotal"></span>
+      <div class="spacer"></div>
+      <label class="switch sm"><input type="checkbox" id="stSnap" checked><span></span>Mıknatıs</label>
+      <label class="st-zoom"><svg class="ic sm"><use href="#i-search"/></svg><input type="range" id="stZoom" min="0" max="1" step="0.01" value="0.3" aria-label="Zaman çizelgesi yakınlaştırma"></label>
+    </div>
+    <div class="st-body">
+      <div class="st-labels" aria-hidden="true"><span></span><span><svg class="ic sm"><use href="#i-film"/></svg></span><span><svg class="ic sm"><use href="#i-text"/></svg></span><span><svg class="ic sm"><use href="#i-smile"/></svg></span><span><svg class="ic sm"><use href="#i-music"/></svg></span></div>
+      <div class="st-scroll" id="stScroll">
+        <div class="st-inner" id="stInner">
+          <div class="st-ruler" id="stRuler"></div>
+          <div class="st-track" data-track="video"></div>
+          <div class="st-track" data-track="text"></div>
+          <div class="st-track" data-track="sticker"></div>
+          <div class="st-track" data-track="audio"></div>
+          <div class="st-playhead" id="stPlayhead"><i></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <video id="stVideo" playsinline preload="auto" hidden></video>
+  <input type="file" id="stAudioIn" accept="audio/*" hidden>
 </section>
 
 <!-- ============ KADRAJ DİYALOĞU ============ -->
@@ -560,6 +625,7 @@
           <label class="switch"><input type="checkbox" data-feat="fastAudio"><span></span><span>Hızlı ses çıkarma <small class="muted">MP4 ve MOV dosyalarında yalnızca ses izini okur; 2 saatlik yayının sesi 30 dakika yerine birkaç dakikada hazır olur. Kapalıyken eski yöntem kullanılır.</small></span></label>
           <label class="switch"><input type="checkbox" data-feat="compare"><span></span><span>Aday karşılaştırma <small class="muted">Aynı ana ait klipleri gruplar; konuşma başlangıcı, ses ve sohbet zirvesini gösterir; sıkı, asıl ve bağlamlı kesimleri dinleyip birini seçersin.</small></span></label>
           <label class="switch"><input type="checkbox" data-feat="glossary"><span></span><span>Kanal sözlüğü <small class="muted">Oyuncu adları ve terimler bütün projelerde saklanır; altyazıda toplu düzeltme yapılır ve yazıya dökmede ipucu olarak gönderilir.</small></span></label>
+          <label class="switch"><input type="checkbox" data-feat="studio"><span></span><span>Stüdyo <small class="muted">CapCut tarzı çok izli düzenleme: parçaları böl, sırala, hızlandır; metin, çıkartma, ses, filtre ve geçiş ekle.</small></span></label>
           <label class="switch"><input type="checkbox" data-feat="variants"><span></span><span>Platform sürümleri <small class="muted">Aynı klipten Shorts, Reels ve TikTok için ayrı kanca, altyazı konumu ve metin; üçü tek ZIP paketinde iner.</small></span></label>
         </div>
       </section>
@@ -633,7 +699,7 @@
     <section>
       <h3>Sözlük</h3>
       <div class="chips gloss-terms" id="glossTerms"></div>
-      <div class="copy-row"><input id="glossNew" autofocus placeholder="Doğru yazım ekle, ör. Fırat123" maxlength="60" aria-label="Sözlüğe eklenecek doğru yazım"><button class="btn tonal sm" id="glossAdd"><svg class="ic"><use href="#i-plus"/></svg>Ekle</button></div>
+      <div class="copy-row"><input id="glossNew" autofocus placeholder="Doğru yazım ekle, ör. Kaymak123" maxlength="60" aria-label="Sözlüğe eklenecek doğru yazım"><button class="btn tonal sm" id="glossAdd"><svg class="ic"><use href="#i-plus"/></svg>Ekle</button></div>
     </section>
     <section id="glossSuggestWrap" hidden>
       <h3>Önerilen düzeltmeler</h3>
@@ -642,8 +708,8 @@
     <section>
       <h3>Toplu düzeltme</h3>
       <div class="gloss-form">
-        <div class="field"><label for="glossFrom">Yanlış yazılan</label><input id="glossFrom" placeholder="ör. fırat yüz yirmi üç"></div>
-        <div class="field"><label for="glossTo">Doğrusu</label><input id="glossTo" list="glossList" placeholder="ör. Fırat123"><datalist id="glossList"></datalist></div>
+        <div class="field"><label for="glossFrom">Yanlış yazılan</label><input id="glossFrom" placeholder="ör. kaymak yüz yirmi üç"></div>
+        <div class="field"><label for="glossTo">Doğrusu</label><input id="glossTo" list="glossList" placeholder="ör. Kaymak123"><datalist id="glossList"></datalist></div>
         <button class="btn tonal" id="glossFind"><svg class="ic"><use href="#i-search"/></svg>Bul</button>
       </div>
       <div class="gloss-hits" id="glossHits"></div>

@@ -17,6 +17,8 @@ VertaCut, uzun yayın videolarından 9:16 dikey klipler çıkaran, tamamen taray
 - `js/mp4audio.js`: MP4/MOV ses izini WebCodecs ile hızlı çözme
 - `js/glossary.js`: kanal sözlüğü, toplu düzeltme ve öneriler
 - `js/variants.js`: Shorts/Reels/TikTok sürümleri ve ZIP paketi
+- `js/studio.js`: Stüdyo modeli (parçalar, hız, filtre, geçiş, metin, çıkartma, ses izleri) ve çizimi
+- `js/studio-ui.js`: Stüdyo ekranı, çok izli zaman çizelgesi ve özellik paneli
 - `js/db.js`: IndexedDB projeleri ve ayarlar
 - `sw.js`: service worker (dosya eklenirse `SHELL` listesine ve `VERSION`'a dikkat)
 

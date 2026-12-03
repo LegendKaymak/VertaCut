@@ -1,4 +1,7 @@
-## VertaCut 2.0.0
+## VertaCut 2.1.0
+
+### New in 2.1
+- **Studio**: a CapCut-style multi-track editor. Split, reorder and trim parts; change speed (0.25×–4×) and volume per part; 10 filters with brightness, contrast and saturation; 7 transitions; animated text layers; emoji stickers; extra audio tracks with fade in/out. Drag text and stickers on the preview, undo/redo, keyboard shortcuts, mobile layout. Can be turned off in Settings → Features
 
 ### New in 2.0
 - **Fast audio extraction** for MP4/MOV: only the audio track is read and decoded with WebCodecs, so a 2-hour stream is ready in minutes instead of ~30 minutes
@@ -23,11 +26,14 @@
 - Everything runs locally — your videos never leave your device
 
 ### Getting started
-Try it live at **[vertacut.vercel.app](https://vertacut.vercel.app)**, or download `VertaCut-2.0.0.zip`, extract it and serve the folder with any static server (e.g. `npx serve`). Chrome or Edge recommended.
+Try it live at **[vertacut.vercel.app](https://vertacut.vercel.app)**, or download `VertaCut-2.1.0.zip`, extract it and serve the folder with any static server (e.g. `npx serve`). Chrome or Edge recommended.
 
 ---
 
-## VertaCut 2.0.0 (Türkçe)
+## VertaCut 2.1.0 (Türkçe)
+
+### 2.1'deki yenilikler
+- **Stüdyo**: CapCut tarzı çok izli düzenleyici. Parçaları böl, sırala ve kırp; her parçanın hızını (0,25×–4×) ve ses düzeyini değiştir; parlaklık, kontrast ve doygunluk ayarlı 10 filtre; 7 geçiş; animasyonlu metin katmanları; emoji çıkartmalar; yavaş başlayıp biten ek ses izleri. Metin ve çıkartmaları önizlemede sürükle, geri al/yinele, klavye kısayolları, mobil düzen. Ayarlar → Özellikler'den kapatılabilir
 
 ### 2.0'daki yenilikler
 - **Hızlı ses çıkarma** (MP4/MOV): yalnızca ses izi okunup WebCodecs ile çözülür; 2 saatlik yayın yaklaşık 30 dakika yerine birkaç dakikada hazır
@@ -52,4 +58,4 @@ Try it live at **[vertacut.vercel.app](https://vertacut.vercel.app)**, or downlo
 - Her şey cihazınızda çalışır — videolarınız hiçbir yere yüklenmez
 
 ### Başlarken
-**[vertacut.vercel.app](https://vertacut.vercel.app)** adresinden hemen deneyin ya da `VertaCut-2.0.0.zip` dosyasını indirip klasörü herhangi bir statik sunucuyla açın (ör. `npx serve`). Chrome veya Edge önerilir.
+**[vertacut.vercel.app](https://vertacut.vercel.app)** adresinden hemen deneyin ya da `VertaCut-2.1.0.zip` dosyasını indirip klasörü herhangi bir statik sunucuyla açın (ör. `npx serve`). Chrome veya Edge önerilir.
