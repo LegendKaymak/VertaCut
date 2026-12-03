@@ -5,7 +5,7 @@ import { CAPTION_FONTS } from './captions.js';
 import {
   FILTERS, TRANSITIONS, TEXT_PRESETS, TEXT_ANIMS, STICKERS,
   initStudio, segOut, studioTotal, studioRanges, mapOut, segStart, splitAt,
-  hitOverlay, audioGain, newText, newSticker
+  hitOverlay, audioGain, newText, newSticker, PLACEHOLDER
 } from './studio.js';
 
 let D = null;          // app.js'den gelen bağımlılıklar
@@ -27,6 +27,7 @@ let thumbQ = [], thumbBusy = false, thumbVid = null;
 export function initStudioUI(deps) {
   D = deps;
   comp = new Compositor(canvas());
+  comp.preview = true;
   bind();
 }
 
@@ -157,6 +158,7 @@ function drawFrame() {
   const ranges = studioRanges(st);
   if (!ranges.length) { const g = comp.ctx; g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); return; }
   const tot = total(), m = mapOut(st, T);
+  comp.still = !playing;
   comp.draw(video(), clip, D.S.project, playing ? video().currentTime : m.src, tot ? T / tot : 0, null, ranges);
   $('#stTc').textContent = `${fmtTime(T, true)} / ${fmtTime(tot, true)}`;
 }
@@ -220,7 +222,7 @@ function renderTimeline() {
     const on = sel?.kind === kind && sel.id === x.id;
     return `<div class="st-blk ${kind} ${cls} ${on ? 'on' : ''}" data-kind="${kind}" data-id="${x.id}" style="left:${t0 * pps}px;width:${Math.max(6, (t1 - t0) * pps)}px"><span class="st-lbl">${label}</span><i class="st-h l"></i><i class="st-h r"></i></div>`;
   };
-  $('.st-track[data-track="text"]').innerHTML = st.texts.map(x => blk('text', x, escapeHtml(x.text.replace(/\n/g, ' ')))).join('');
+  $('.st-track[data-track="text"]').innerHTML = st.texts.map(x => blk('text', x, escapeHtml(x.text.replace(/\n/g, ' ').trim() || PLACEHOLDER), x.text.trim() ? '' : 'empty')).join('');
   $('.st-track[data-track="sticker"]').innerHTML = st.stickers.map(x => blk('sticker', x, x.emoji)).join('');
   $('.st-track[data-track="audio"]').innerHTML = st.audios.map(x => blk('audio', x, `<svg class="ic sm"><use href="#i-music"/></svg>${escapeHtml(x.name || 'Ses')}`)).join('');
   placePlayhead();
@@ -411,7 +413,7 @@ function act(k) {
     case 'text': {
       const x = newText(T, total() || 3);
       change(() => { st.texts.push(x); sel = { kind: 'text', id: x.id }; panel = null; comp.selected = x.id; });
-      setTimeout(() => { const i = $('#stTextIn'); i?.focus(); i?.select(); }, 30);
+      setTimeout(() => $('#stTextIn')?.focus(), 30);
       return;
     }
     case 'sticker': select(null, null, 'stickerPick'); return;
@@ -469,7 +471,7 @@ function renderProps() {
   }
   if (sel.kind === 'text') {
     el.innerHTML = `<h3>Metin</h3>
-      <div class="field"><label for="stTextIn">Yazı</label><textarea id="stTextIn" rows="2" maxlength="160">${escapeHtml(item.text)}</textarea></div>
+      <div class="field"><label for="stTextIn">Yazı</label><textarea id="stTextIn" rows="2" maxlength="160" placeholder="${PLACEHOLDER}">${escapeHtml(item.text)}</textarea></div>
       <div class="field"><label>Stil</label><div class="st-chips wrap" data-chips="preset">${Object.entries(TEXT_PRESETS).map(([k, p]) => `<button data-v="${k}" class="${item.preset === k ? 'on' : ''}" style="font-family:'${p.font}'">${p.label}</button>`).join('')}</div></div>
       <div class="field"><label for="stFont">Yazı tipi</label><select id="stFont">${CAPTION_FONTS.map(f => `<option value="${f.id}" ${f.id === item.font ? 'selected' : ''}>${f.label}</option>`).join('')}</select></div>
       <div class="st-colors">

@@ -204,7 +204,7 @@ export class Compositor {
     if (clip.logo && LOGOS.has(clip.logo.id)) this.drawLogo(clip, W, H);
     if (clip.watermark) this.drawWatermark(clip.watermark, W, H, clip);
     // Stüdyo metin ve çıkartmaları en üstte
-    if (clip.studio?.on) drawOverlays(ctx, clip.studio, elapsed, W, H, { selected: this.selected });
+    if (clip.studio?.on) drawOverlays(ctx, clip.studio, elapsed, W, H, { selected: this.selected, preview: this.preview, still: this.still });
   }
 
   drawLogo(clip, W, H) {

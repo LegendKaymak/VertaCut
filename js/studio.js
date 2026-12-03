@@ -37,6 +37,7 @@ export const TEXT_PRESETS = {
   mono:    { label: 'Daktilo', font: 'Rubik Mono One', color: '#FFFFFF', stroke: '#000000', strokeW: 6, bg: 'none' }
 };
 export const TEXT_ANIMS = { pop: 'Zıpla', fade: 'Belir', slide: 'Kay', type: 'Daktilo', bounce: 'Sek', none: 'Yok' };
+export const PLACEHOLDER = 'Metin girin';
 export const STICKERS = ['😂', '💀', '🔥', '😱', '🤯', '😭', '👀', '💯', '❤️', '👏', '🙏', '😎', '🤡', '🥶', '⚡', '🎯', '🏆', '💥', '✨', '❗', '❓', '🚨', '⬆️', '➡️', '👇', '🎮', '🕹️', '💸', '🍿', '🤝'];
 
 /** Mevcut klip aralıklarından Stüdyo düzenlemesi başlatır */
@@ -163,7 +164,7 @@ export function textBox(ctx, x, W, H) {
   const k = W / 1080, size = (x.size || 84) * k;
   ctx.save();
   ctx.font = `${x.weight || 800} ${size}px "${x.font || 'Anton'}", "Allo", system-ui, sans-serif`;
-  const lines = String(x.text || '').split('\n');
+  const lines = String(x.text || PLACEHOLDER).split('\n');
   const w = Math.max(...lines.map(l => ctx.measureText(l).width), size * 0.5);
   ctx.restore();
   const lh = size * 1.12, h = lh * lines.length;
@@ -171,6 +172,7 @@ export function textBox(ctx, x, W, H) {
   return { cx: x.x * W, cy: x.y * H, w: w + pad * 2, h: h + pad * 2, size, lh, lines, pad };
 }
 
+const STILL = { scale: 1, alpha: 1, dy: 0, chars: Infinity };
 function animState(item, t) {
   const age = t - item.t0, left = item.t1 - t, a = item.anim || 'pop';
   let scale = 1, alpha = 1, dy = 0, chars = Infinity;
@@ -189,9 +191,13 @@ export function drawOverlays(ctx, st, t, W, H, opts = {}) {
   const k = W / 1080;
   for (const x of st.texts) {
     if (t < x.t0 || t >= x.t1) continue;
-    const an = animState(x, t), b = textBox(ctx, x, W, H);
+    // boş metin yalnızca Stüdyo önizlemesinde soluk yer tutucu olarak görünür, dışa aktarmada çizilmez
+    const empty = !String(x.text || '').trim();
+    if (empty && !opts.preview) continue;
+    // duraklatılmış önizlemede seçili katman animasyonsuz, tam boyutta gösterilir
+    const an = opts.still && opts.selected === x.id ? STILL : animState(x, t), b = textBox(ctx, x, W, H);
     ctx.save();
-    ctx.globalAlpha = an.alpha;
+    ctx.globalAlpha = an.alpha * (empty ? 0.45 : 1);
     ctx.translate(b.cx, b.cy + an.dy * H);
     ctx.rotate((x.rot || 0) * Math.PI / 180);
     ctx.scale(an.scale, an.scale);
@@ -216,7 +222,7 @@ export function drawOverlays(ctx, st, t, W, H, opts = {}) {
   }
   for (const s of st.stickers) {
     if (t < s.t0 || t >= s.t1) continue;
-    const an = animState(s, t), size = (s.size || 180) * k;
+    const an = opts.still && opts.selected === s.id ? STILL : animState(s, t), size = (s.size || 180) * k;
     ctx.save();
     ctx.globalAlpha = an.alpha;
     ctx.translate(s.x * W, s.y * H + an.dy * H);
@@ -265,5 +271,5 @@ export function audioGain(a, t) {
   return g;
 }
 
-export const newText = (t, total, preset = 'bold') => ({ id: uid(), kind: 'text', t0: t, t1: Math.min(total, t + 3), text: 'Metin', x: 0.5, y: 0.42, size: 96, rot: 0, anim: 'pop', preset, ...TEXT_PRESETS[preset] });
+export const newText = (t, total, preset = 'bold') => ({ id: uid(), kind: 'text', t0: t, t1: Math.min(total, t + 3), text: '', x: 0.5, y: 0.42, size: 96, rot: 0, anim: 'pop', preset, ...TEXT_PRESETS[preset] });
 export const newSticker = (t, total, emoji) => ({ id: uid(), kind: 'sticker', t0: t, t1: Math.min(total, t + 2), emoji, x: 0.72, y: 0.3, size: 200, rot: -8, anim: 'pop' });
